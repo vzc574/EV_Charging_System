@@ -1,0 +1,177 @@
+// ================= ENHANCED PROJECT METHODS =================
+
+public boolean addStation(String stationName, String location, double latitude, double longitude,
+                          String chargerType, double price, int ownerId) {
+    String sql = "INSERT INTO charging_stations " +
+            "(station_id, station_name, location, latitude, longitude, charger_type, price_per_min, owner_id, status) " +
+            "VALUES (session_seq.NEXTVAL, ?, ?, ?, ?, ?, ?, ?, 'Available')";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, stationName);
+        pstmt.setString(2, location);
+        pstmt.setDouble(3, latitude);
+        pstmt.setDouble(4, longitude);
+        pstmt.setString(5, chargerType);
+        pstmt.setDouble(6, price);
+        pstmt.setInt(7, ownerId);
+        return pstmt.executeUpdate() > 0;
+    } catch (SQLException e) {
+        e.printStackTrace();
+        return false;
+    }
+}
+
+public List<String> getAllStationDetails() {
+    List<String> stations = new ArrayList<>();
+    String sql = "SELECT station_name, location, charger_type, price_per_min, status, latitude, longitude " +
+                 "FROM charging_stations ORDER BY station_name";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql);
+         ResultSet rs = pstmt.executeQuery()) {
+        while (rs.next()) {
+            stations.add(String.format("%s | %s | %s | %.2f ETB/min | %s | %.5f, %.5f",
+                    rs.getString("station_name"),
+                    rs.getString("location"),
+                    rs.getString("charger_type"),
+                    rs.getDouble("price_per_min"),
+                    rs.getString("status"),
+                    rs.getDouble("latitude"),
+                    rs.getDouble("longitude")));
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return stations;
+}
+
+public List<String> getOwnerStations(int ownerId) {
+    List<String> stations = new ArrayList<>();
+    String sql = "SELECT station_name, location, status, charger_type, price_per_min " +
+                 "FROM charging_stations WHERE owner_id = ? ORDER BY station_name";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setInt(1, ownerId);
+        try (ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                stations.add(String.format("%s | %s | %s | %s | %.2f ETB/min",
+                        rs.getString("station_name"),
+                        rs.getString("location"),
+                        rs.getString("status"),
+                        rs.getString("charger_type"),
+                        rs.getDouble("price_per_min")));
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return stations;
+}
+
+public boolean makeReservation(String driverName, String stationName, java.time.LocalDateTime reserveTime) {
+    String sql = "INSERT INTO reservations (reservation_id, driver_name, station_name, reserve_time, status) " +
+                 "VALUES (session_seq.NEXTVAL, ?, ?, ?, 'Pending')";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, driverName);
+        pstmt.setString(2, stationName);
+        pstmt.setTimestamp(3, Timestamp.valueOf(reserveTime));
+        return pstmt.executeUpdate() > 0;
+    } catch (SQLException e) {
+        e.printStackTrace();
+        return false;
+    }
+}
+
+public List<String> getReservationsForDriver(String driverName) {
+    List<String> reservations = new ArrayList<>();
+    String sql = "SELECT station_name, reserve_time, status FROM reservations " +
+                 "WHERE driver_name = ? ORDER BY reserve_time DESC";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, driverName);
+        try (ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                reservations.add(rs.getString("station_name") + " | " +
+                        rs.getTimestamp("reserve_time") + " | " + rs.getString("status"));
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return reservations;
+}
+
+public List<String> getChargingHistory(String driverName) {
+    List<String> history = new ArrayList<>();
+    String sql = "SELECT charger_type, start_time, end_time, total_cost FROM charging_sessions " +
+                 "WHERE driver_name = ? ORDER BY start_time DESC";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, driverName);
+        try (ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                history.add(String.format("%s | Start: %s | End: %s | %.2f ETB",
+                        rs.getString("charger_type"),
+                        rs.getTimestamp("start_time"),
+                        rs.getTimestamp("end_time"),
+                        rs.getDouble("total_cost")));
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return history;
+}
+
+public boolean addFeedback(String driverName, String stationName, int rating, String feedbackText) {
+    String sql = "INSERT INTO station_feedback " +
+                 "(feedback_id, driver_name, station_name, rating, feedback_text) " +
+                 "VALUES (session_seq.NEXTVAL, ?, ?, ?, ?)";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, driverName);
+        pstmt.setString(2, stationName);
+        pstmt.setInt(3, rating);
+        pstmt.setString(4, feedbackText);
+        return pstmt.executeUpdate() > 0;
+    } catch (SQLException e) {
+        e.printStackTrace();
+        return false;
+    }
+}
+
+public int countUsers() {
+    String sql = "SELECT COUNT(*) FROM users";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql);
+         ResultSet rs = pstmt.executeQuery()) {
+        if (rs.next()) return rs.getInt(1);
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return 0;
+}
+
+public int countStations() {
+    String sql = "SELECT COUNT(*) FROM charging_stations";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql);
+         ResultSet rs = pstmt.executeQuery()) {
+        if (rs.next()) return rs.getInt(1);
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return 0;
+}
+
+public int countReservations() {
+    String sql = "SELECT COUNT(*) FROM reservations";
+    try (Connection conn = getConnection();
+         PreparedStatement pstmt = conn.prepareStatement(sql);
+         ResultSet rs = pstmt.executeQuery()) {
+        if (rs.next()) return rs.getInt(1);
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return 0;
+}
