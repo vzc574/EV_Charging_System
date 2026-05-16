@@ -9,9 +9,14 @@ import java.util.List;
 
 public class DatabaseHelper {
 
-    private static final String URL = "jdbc:oracle:thin:@localhost:1522:xe";
-    private static final String USER = "EV_USER";
-    private static final String PASS = "EV_PASS";
+    private static final String DEFAULT_URL = "jdbc:oracle:thin:@localhost:1522:xe";
+    private static final String DEFAULT_USER = "EV_USER";
+    private static final String DEFAULT_PASS = "EV_PASS";
+
+    private static String envOrDefault(String name, String defaultValue) {
+        String value = System.getenv(name);
+        return value == null || value.trim().isEmpty() ? defaultValue : value.trim();
+    }
 
     public static Connection getConnection() throws SQLException {
         try {
@@ -20,7 +25,11 @@ public class DatabaseHelper {
             System.out.println("Oracle JDBC Driver not found.");
         }
 
-        return DriverManager.getConnection(URL, USER, PASS);
+        return DriverManager.getConnection(
+            envOrDefault("EV_DB_URL", DEFAULT_URL),
+            envOrDefault("EV_DB_USER", DEFAULT_USER),
+            envOrDefault("EV_DB_PASS", DEFAULT_PASS)
+        );
     }
 
     private String safe(String value) {
@@ -840,4 +849,63 @@ public class DatabaseHelper {
 
     return stations;
 }
-}
+    public String[] getProfile(String username) {
+        String sql = "SELECT photo_path, bio, display_name FROM user_profiles WHERE LOWER(TRIM(user_name)) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, username.trim());
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return new String[]{rs.getString("photo_path"), rs.getString("bio"), rs.getString("display_name")};
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Profile table might not exist yet.");
+        }
+        return new String[]{null, "", username};
+    }
+
+    public boolean saveProfilePhoto(String username, String photoPath) {
+        String sql = "UPDATE user_profiles SET photo_path = ? WHERE LOWER(TRIM(user_name)) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, photoPath);
+            pstmt.setString(2, username.trim());
+            if (pstmt.executeUpdate() == 0) {
+                String insertSql = "INSERT INTO user_profiles (user_name, photo_path) VALUES (?, ?)";
+                try (PreparedStatement insertPstmt = conn.prepareStatement(insertSql)) {
+                    insertPstmt.setString(1, username.trim());
+                    insertPstmt.setString(2, photoPath);
+                    return insertPstmt.executeUpdate() > 0;
+                }
+            }
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    public boolean saveProfile(String username, String displayName, String bio) {
+        String sql = "UPDATE user_profiles SET display_name = ?, bio = ? WHERE LOWER(TRIM(user_name)) = LOWER(?)";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, displayName);
+            pstmt.setString(2, bio);
+            pstmt.setString(3, username.trim());
+            if (pstmt.executeUpdate() == 0) {
+                String insertSql = "INSERT INTO user_profiles (user_name, display_name, bio) VALUES (?, ?, ?)";
+                try (PreparedStatement insertPstmt = conn.prepareStatement(insertSql)) {
+                    insertPstmt.setString(1, username.trim());
+                    insertPstmt.setString(2, displayName);
+                    insertPstmt.setString(3, bio);
+                    return insertPstmt.executeUpdate() > 0;
+                }
+            }
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+}

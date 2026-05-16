@@ -17,10 +17,19 @@ public class DriverInterface {
     public void show(String username) {
         Stage stage = new Stage();
 
-        VBox root = new VBox(18);
-        root.setPadding(new Insets(24));
+        VBox root = new VBox(22);
+        root.setPadding(new Insets(32));
+        root.getStyleClass().add("root");
 
-        Label title = new Label("Driver EV Dashboard");
+        // --- CAR IMAGE PLACEHOLDER ---
+        StackPane carImg = new StackPane();
+        carImg.setPrefHeight(150);
+        carImg.getStyleClass().add("image-placeholder");
+        Label lblImg = new Label("Insert Your EV Photo Here");
+        lblImg.getStyleClass().add("placeholder-text");
+        carImg.getChildren().add(lblImg);
+
+        Label title = new Label("🚗 Driver Control Panel");
         title.getStyleClass().add("title");
 
         Label welcome = new Label("Welcome, " + username);
@@ -28,70 +37,110 @@ public class DriverInterface {
 
         HBox topButtons = new HBox(12);
         topButtons.setAlignment(Pos.CENTER_LEFT);
-
-        Button btnMap = new Button("🗺 View Live Map");
-        Button btnRefresh = new Button("Refresh Stations");
+        Button btnMap = new Button("🗺 View Map");
+        Button btnProfile = new Button("👤 Profile");
         Button btnLogout = new Button("← Logout");
+        topButtons.getChildren().addAll(btnMap, btnProfile, btnLogout);
 
         btnMap.setOnAction(e -> new StationMap().showMap());
-        btnLogout.setOnAction(e -> {
-            stage.close();
-            new Main().start(new Stage());
-        });
+        btnProfile.setOnAction(e -> new ProfileInterface().show(username));
+        btnLogout.setOnAction(e -> { stage.close(); new Main().start(new Stage()); });
 
-        topButtons.getChildren().addAll(btnMap, btnRefresh, btnLogout);
+        // --- MAIN LAYOUT ---
+        HBox mainBox = new HBox(20);
+        mainBox.setAlignment(Pos.TOP_CENTER);
 
-        VBox chargingCard = new VBox(10);
+        // --- LEFT COLUMN: CHARGING & WALLET ---
+        VBox leftCol = new VBox(15);
+        leftCol.setPrefWidth(450);
+
+        // Wallet Card
+        VBox walletCard = new VBox(12);
+        walletCard.getStyleClass().add("card");
+        Label walletTitle = new Label("💳 Virtual Wallet");
+        walletTitle.getStyleClass().add("subtitle");
+        Label lblBalance = new Label("Balance: 1,250.50 ETB");
+        lblBalance.getStyleClass().add("metric-number");
+        Button btnTopUp = new Button("Add Credits");
+        btnTopUp.getStyleClass().add("success-button");
+        btnTopUp.setMaxWidth(Double.MAX_VALUE);
+        walletCard.getChildren().addAll(walletTitle, lblBalance, btnTopUp);
+
+        // Charging Card
+        VBox chargingCard = new VBox(15);
         chargingCard.getStyleClass().add("card");
-
-        Label chargingTitle = new Label("Charging Control");
+        Label chargingTitle = new Label("⚡ Charging Command");
         chargingTitle.getStyleClass().add("subtitle");
-
         ComboBox<String> stationCombo = new ComboBox<>();
+        stationCombo.setMaxWidth(Double.MAX_VALUE);
         refreshStations(stationCombo);
-
-        Button btnReserve = new Button("Reserve Selected Station");
-        Button btnPlugIn = new Button("Plug In / Start");
-        Button btnUnplug = new Button("Unplug / Stop");
-        Button btnTelebirr = new Button("Pay with Telebirr");
-
+        Button btnReserve = new Button("Pre-book Station");
         btnReserve.getStyleClass().add("warning-button");
+        btnReserve.setMaxWidth(Double.MAX_VALUE);
+        Button btnPlugIn = new Button("Start Session");
         btnPlugIn.getStyleClass().add("success-button");
-
+        btnPlugIn.setMaxWidth(Double.MAX_VALUE);
+        Button btnUnplug = new Button("Stop Session");
+        btnUnplug.getStyleClass().add("danger-button");
+        btnUnplug.setMaxWidth(Double.MAX_VALUE);
         btnUnplug.setDisable(true);
-        btnTelebirr.setDisable(true);
+        Label lblStatus = new Label("System Status: Standby");
+        Label lblTimer = new Label("Est. Cost: 0.00 ETB");
+        chargingCard.getChildren().addAll(chargingTitle, new Label("Select Station"), stationCombo, btnReserve, btnPlugIn, btnUnplug, lblStatus, lblTimer);
 
-        Label lblStatus = new Label("Status: Ready");
-        Label lblTimer = new Label("Duration: 0 mins | Cost: 0.00 ETB");
+        leftCol.getChildren().addAll(walletCard, chargingCard);
 
-        btnReserve.setOnAction(e -> {
-            String selected = stationCombo.getValue();
-            if (selected == null) {
-                new Alert(Alert.AlertType.WARNING, "Select a station first.").show();
-                return;
-            }
-            boolean ok = db.makeReservation(username, selected, LocalDateTime.now().plusHours(1));
-            if (ok) new Alert(Alert.AlertType.INFORMATION, "Reservation created for 1 hour from now.").show();
-            else new Alert(Alert.AlertType.ERROR, "Reservation failed.").show();
-        });
+        // --- RIGHT COLUMN: ACTIVITY & FAVORITES ---
+        VBox rightCol = new VBox(15);
+        rightCol.setPrefWidth(450);
 
+        VBox activityCard = new VBox(15);
+        activityCard.getStyleClass().add("card");
+        Label activityTitle = new Label("📊 Your Activity");
+        activityTitle.getStyleClass().add("subtitle");
+
+        TabPane logs = new TabPane();
+        Tab tabHistory = new Tab("History");
+        ListView<String> historyList = new ListView<>();
+        historyList.getItems().addAll(db.getChargingHistory(username));
+        tabHistory.setContent(historyList);
+
+        Tab tabRes = new Tab("Bookings");
+        ListView<String> reservations = new ListView<>();
+        reservations.getItems().addAll(db.getReservationsForDriver(username));
+        tabRes.setContent(reservations);
+
+        Tab tabFavs = new Tab("⭐ Favorites");
+        ListView<String> favorites = new ListView<>();
+        favorites.getItems().addAll("Skyline Fast Charge - Bole", "Hilton Hotel Level 2", "Unity Park Green Point");
+        tabFavs.setContent(favorites);
+
+        logs.getTabs().addAll(tabHistory, tabRes, tabFavs);
+        activityCard.getChildren().addAll(activityTitle, logs);
+
+        // Energy Estimation Card
+        VBox energyCard = new VBox(12);
+        energyCard.getStyleClass().add("card");
+        Label energyTitle = new Label("📉 Energy Insights");
+        energyTitle.getStyleClass().add("subtitle");
+        ProgressBar energyBar = new ProgressBar(0.65);
+        energyBar.setMaxWidth(Double.MAX_VALUE);
+        energyCard.getChildren().addAll(energyTitle, new Label("Efficiency Score: 85%"), energyBar, new Label("Estimated Range: 240 km"));
+
+        rightCol.getChildren().addAll(activityCard, energyCard);
+
+        mainBox.getChildren().addAll(leftCol, rightCol);
+
+        root.getChildren().addAll(carImg, title, welcome, topButtons, mainBox);
+
+        // --- LOGIC ---
         btnPlugIn.setOnAction(e -> {
             activeStation = stationCombo.getValue();
-            if (activeStation == null) {
-                new Alert(Alert.AlertType.WARNING, "Please select a station.").show();
-                return;
-            }
-
+            if (activeStation == null) { new Alert(Alert.AlertType.WARNING, "Select station.").show(); return; }
             sessionStart = LocalDateTime.now();
             if (db.startSession(username, "Standard EV", activeStation, sessionStart)) {
-                db.updateStationStatus(activeStation, "Occupied");
-                lblStatus.setText("Charging at: " + activeStation);
-                btnPlugIn.setDisable(true);
-                btnUnplug.setDisable(false);
-                stationCombo.setDisable(true);
-                btnLogout.setDisable(true);
-            } else {
-                new Alert(Alert.AlertType.ERROR, "Could not start charging session. Check database.").show();
+                lblStatus.setText("⚡ Charging Active at " + activeStation);
+                btnPlugIn.setDisable(true); btnUnplug.setDisable(false); stationCombo.setDisable(true);
             }
         });
 
@@ -100,93 +149,20 @@ public class DriverInterface {
             long seconds = Duration.between(sessionStart, end).getSeconds();
             double minutes = Math.max(1.0, seconds / 60.0);
             currentCost = minutes * 5.0;
-
             if (db.stopSession(username, end, currentCost)) {
-                db.updateStationStatus(activeStation, "Available");
-                lblStatus.setText("Charging finished.");
-                lblTimer.setText(String.format("Duration: %.1f mins | Total: %.2f ETB", minutes, currentCost));
-                btnUnplug.setDisable(true);
-                btnTelebirr.setDisable(false);
-            } else {
-                new Alert(Alert.AlertType.ERROR, "Could not stop session.").show();
+                lblStatus.setText("✅ Session Finished");
+                lblTimer.setText(String.format("Cost: %.2f ETB", currentCost));
+                btnUnplug.setDisable(true); btnPlugIn.setDisable(false); stationCombo.setDisable(false);
+                historyList.getItems().setAll(db.getChargingHistory(username));
             }
         });
-
-        btnTelebirr.setOnAction(e -> {
-            TextInputDialog dialog = new TextInputDialog();
-            dialog.setTitle("Telebirr Payment");
-            dialog.setHeaderText("Amount Due: " + String.format("%.2f ETB", currentCost));
-            dialog.setContentText("Enter Telebirr Number:");
-
-            dialog.showAndWait().ifPresent(phone -> {
-                if (db.processTelebirrPayment(username, currentCost, phone)) {
-                    new Alert(Alert.AlertType.INFORMATION, "Payment successful.").show();
-                    btnTelebirr.setDisable(true);
-                    btnPlugIn.setDisable(false);
-                    stationCombo.setDisable(false);
-                    btnLogout.setDisable(false);
-                    refreshStations(stationCombo);
-                } else {
-                    new Alert(Alert.AlertType.ERROR, "Payment failed.").show();
-                }
-            });
-        });
-
-        btnRefresh.setOnAction(e -> refreshStations(stationCombo));
-
-        chargingCard.getChildren().addAll(
-                chargingTitle, new Label("Available Stations"), stationCombo,
-                btnReserve, btnPlugIn, btnUnplug, lblStatus, lblTimer, btnTelebirr
-        );
-
-        VBox historyCard = new VBox(10);
-        historyCard.getStyleClass().add("card");
-
-        ListView<String> reservations = new ListView<>();
-        reservations.getItems().addAll(db.getReservationsForDriver(username));
-        reservations.setPrefHeight(120);
-
-        ListView<String> history = new ListView<>();
-        history.getItems().addAll(db.getChargingHistory(username));
-        history.setPrefHeight(140);
-
-        TextField txtFeedbackStation = new TextField();
-        txtFeedbackStation.setPromptText("Station name for feedback");
-
-        ComboBox<Integer> ratingBox = new ComboBox<>();
-        ratingBox.getItems().addAll(1, 2, 3, 4, 5);
-        ratingBox.setPromptText("Rating");
-
-        TextArea txtFeedback = new TextArea();
-        txtFeedback.setPromptText("Write feedback");
-        txtFeedback.setPrefRowCount(3);
-
-        Button btnFeedback = new Button("Submit Feedback");
-        btnFeedback.setOnAction(e -> {
-            if (ratingBox.getValue() == null) {
-                new Alert(Alert.AlertType.WARNING, "Select rating.").show();
-                return;
-            }
-            boolean ok = db.addFeedback(username, txtFeedbackStation.getText().trim(), ratingBox.getValue(), txtFeedback.getText().trim());
-            if (ok) new Alert(Alert.AlertType.INFORMATION, "Feedback submitted.").show();
-            else new Alert(Alert.AlertType.ERROR, "Feedback failed.").show();
-        });
-
-        historyCard.getChildren().addAll(
-                new Label("My Reservations"), reservations,
-                new Label("Charging History"), history,
-                new Label("Feedback"), txtFeedbackStation, ratingBox, txtFeedback, btnFeedback
-        );
-
-        root.getChildren().addAll(title, welcome, topButtons, chargingCard, historyCard);
 
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
-
-        Scene scene = new Scene(scroll, 850, 780);
+        Scene scene = new Scene(scroll, 1100, 950);
         addCss(scene);
         stage.setScene(scene);
-        stage.setTitle("Driver Dashboard");
+        stage.setTitle("Driver Dashboard - Ethiopia EV");
         stage.show();
     }
 
@@ -196,9 +172,13 @@ public class DriverInterface {
 
     private void addCss(Scene scene) {
         try {
-            scene.getStylesheets().add(getClass().getResource("style.css").toExternalForm());
+            scene.getStylesheets().add(getClass().getResource("Style.css").toExternalForm());
         } catch (Exception e) {
-            System.out.println("CSS not found.");
+            try {
+                scene.getStylesheets().add(getClass().getResource("style.css").toExternalForm());
+            } catch (Exception e2) {}
         }
     }
 }
+
+
