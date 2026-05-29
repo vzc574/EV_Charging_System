@@ -2,6 +2,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
@@ -16,13 +18,21 @@ public class OwnerInterface {
         root.setPadding(new Insets(32));
         root.getStyleClass().add("root");
 
-        // --- STATION IMAGE PLACEHOLDER ---
+        // --- STATION IMAGE ---
         StackPane stationImg = new StackPane();
         stationImg.setPrefHeight(150);
-        stationImg.getStyleClass().add("image-placeholder");
-        Label lblImg = new Label("Upload Station Photo Here");
-        lblImg.getStyleClass().add("placeholder-text");
-        stationImg.getChildren().add(lblImg);
+        try {
+            ImageView iv = new ImageView(new Image(getClass().getResource("/resources/owner_station.png").toExternalForm()));
+            iv.setFitWidth(900);
+            iv.setFitHeight(150);
+            iv.setPreserveRatio(false);
+            stationImg.getChildren().add(iv);
+        } catch (Exception e) {
+            stationImg.getStyleClass().add("image-placeholder");
+            Label lblImg = new Label("Upload Station Photo Here");
+            lblImg.getStyleClass().add("placeholder-text");
+            stationImg.getChildren().add(lblImg);
+        }
 
         Label title = new Label("🏢 Station Management");
         title.getStyleClass().add("title");
@@ -117,10 +127,15 @@ public class OwnerInterface {
 
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
-        Scene scene = new Scene(scroll, 1000, 850);
+        scroll.setStyle("-fx-focus-color: transparent;");
+
+        Scene scene = new Scene(scroll, 1000, 700);
         addCss(scene);
         stage.setScene(scene);
         stage.setTitle("Partner Dashboard - Ethiopia EV");
+        stage.setMinWidth(900);
+        stage.setMinHeight(600);
+        stage.setMaximized(true);
         stage.show();
     }
 

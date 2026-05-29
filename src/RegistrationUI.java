@@ -32,8 +32,12 @@ public class RegistrationUI {
         });
 
         layout.getChildren().addAll(new Label("Create New Account"), txtName, txtPass, carCombo, btnSubmit);
-        stage.setScene(new Scene(layout, 300, 400));
+        stage.setScene(new Scene(layout, 340, 360));
         stage.setTitle("Register - EV Ethiopia");
+        stage.setMinWidth(300);
+        stage.setMinHeight(300);
+        stage.setResizable(false);
         stage.show();
+        stage.centerOnScreen();
     }
 }

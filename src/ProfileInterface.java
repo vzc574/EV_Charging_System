@@ -166,11 +166,14 @@ public class ProfileInterface {
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
 
-        Scene scene = new Scene(scroll, 600, 700);
+        Scene scene = new Scene(scroll, 600, 650);
         addCss(scene);
         stage.setScene(scene);
         stage.setTitle("My Profile - Ethiopia EV");
+        stage.setMinWidth(500);
+        stage.setMinHeight(400);
         stage.show();
+        stage.centerOnScreen();
     }
 
     private void addCss(Scene scene) {

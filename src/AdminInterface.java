@@ -2,6 +2,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
@@ -15,13 +17,21 @@ public class AdminInterface {
         root.setPadding(new Insets(32));
         root.getStyleClass().add("root");
 
-        // --- HEADER IMAGE PLACEHOLDER ---
+        // --- HEADER IMAGE ---
         StackPane headerImg = new StackPane();
         headerImg.setPrefHeight(120);
-        headerImg.getStyleClass().add("image-placeholder");
-        Label lblImg = new Label("Admin Center Header Image");
-        lblImg.getStyleClass().add("placeholder-text");
-        headerImg.getChildren().add(lblImg);
+        try {
+            ImageView iv = new ImageView(new Image(getClass().getResource("/resources/admin_header.png").toExternalForm()));
+            iv.setFitWidth(900);
+            iv.setFitHeight(120);
+            iv.setPreserveRatio(false);
+            headerImg.getChildren().add(iv);
+        } catch (Exception e) {
+            headerImg.getStyleClass().add("image-placeholder");
+            Label lblImg = new Label("Admin Center Header Image");
+            lblImg.getStyleClass().add("placeholder-text");
+            headerImg.getChildren().add(lblImg);
+        }
 
         Label title = new Label("👑 System Administration");
         title.getStyleClass().add("title");
@@ -118,10 +128,15 @@ public class AdminInterface {
 
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
-        Scene scene = new Scene(scroll, 1000, 850);
+        scroll.setStyle("-fx-focus-color: transparent;");
+
+        Scene scene = new Scene(scroll, 1000, 700);
         addCss(scene);
         stage.setScene(scene);
         stage.setTitle("Admin Dashboard - Ethiopia EV");
+        stage.setMinWidth(900);
+        stage.setMinHeight(600);
+        stage.setMaximized(true);
         stage.show();
     }
 

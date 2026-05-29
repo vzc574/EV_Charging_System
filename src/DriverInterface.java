@@ -2,8 +2,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import java.time.LocalDateTime;
 import java.time.Duration;
@@ -21,13 +24,21 @@ public class DriverInterface {
         root.setPadding(new Insets(32));
         root.getStyleClass().add("root");
 
-        // --- CAR IMAGE PLACEHOLDER ---
+        // --- CAR IMAGE ---
         StackPane carImg = new StackPane();
         carImg.setPrefHeight(150);
-        carImg.getStyleClass().add("image-placeholder");
-        Label lblImg = new Label("Insert Your EV Photo Here");
-        lblImg.getStyleClass().add("placeholder-text");
-        carImg.getChildren().add(lblImg);
+        try {
+            ImageView iv = new ImageView(new Image(getClass().getResource("/resources/driver_car.png").toExternalForm()));
+            iv.setFitWidth(900);
+            iv.setFitHeight(150);
+            iv.setPreserveRatio(false);
+            carImg.getChildren().add(iv);
+        } catch (Exception e) {
+            carImg.getStyleClass().add("image-placeholder");
+            Label lblImg = new Label("Insert Your EV Photo Here");
+            lblImg.getStyleClass().add("placeholder-text");
+            carImg.getChildren().add(lblImg);
+        }
 
         Label title = new Label("🚗 Driver Control Panel");
         title.getStyleClass().add("title");
@@ -39,11 +50,13 @@ public class DriverInterface {
         topButtons.setAlignment(Pos.CENTER_LEFT);
         Button btnMap = new Button("🗺 View Map");
         Button btnProfile = new Button("👤 Profile");
+        Button btnGame = new Button("🎮 Parking Game");
         Button btnLogout = new Button("← Logout");
-        topButtons.getChildren().addAll(btnMap, btnProfile, btnLogout);
+        topButtons.getChildren().addAll(btnMap, btnProfile, btnGame, btnLogout);
 
         btnMap.setOnAction(e -> new StationMap().showMap());
         btnProfile.setOnAction(e -> new ProfileInterface().show(username));
+        btnGame.setOnAction(e -> new EVParkingGame().show());
         btnLogout.setOnAction(e -> { stage.close(); new Main().start(new Stage()); });
 
         // --- MAIN LAYOUT ---
@@ -59,9 +72,9 @@ public class DriverInterface {
         walletCard.getStyleClass().add("card");
         Label walletTitle = new Label("💳 Virtual Wallet");
         walletTitle.getStyleClass().add("subtitle");
-        Label lblBalance = new Label("Balance: 1,250.50 ETB");
+        Label lblBalance = new Label("Balance: Check your Chapa account");
         lblBalance.getStyleClass().add("metric-number");
-        Button btnTopUp = new Button("Add Credits");
+        Button btnTopUp = new Button("Add Credits via Chapa");
         btnTopUp.getStyleClass().add("success-button");
         btnTopUp.setMaxWidth(Double.MAX_VALUE);
         walletCard.getChildren().addAll(walletTitle, lblBalance, btnTopUp);
@@ -149,20 +162,120 @@ public class DriverInterface {
             long seconds = Duration.between(sessionStart, end).getSeconds();
             double minutes = Math.max(1.0, seconds / 60.0);
             currentCost = minutes * 5.0;
+
             if (db.stopSession(username, end, currentCost)) {
-                lblStatus.setText("✅ Session Finished");
+                lblStatus.setText("✅ Session complete — Payment pending");
                 lblTimer.setText(String.format("Cost: %.2f ETB", currentCost));
-                btnUnplug.setDisable(true); btnPlugIn.setDisable(false); stationCombo.setDisable(false);
+                btnUnplug.setDisable(true);
+                btnPlugIn.setDisable(false);
+                stationCombo.setDisable(false);
                 historyList.getItems().setAll(db.getChargingHistory(username));
+
+                // Launch Chapa payment for the session cost
+                double finalCost    = currentCost;
+                String finalStation = activeStation;
+                String email        = username.toLowerCase().replaceAll("[^a-z0-9]", "") + "@ethiopia-ev.app";
+
+                new Thread(() -> {
+                    ChapaPayment.PaymentInit init = ChapaPayment.initialize(
+                        email, username, "Driver",
+                        finalCost,
+                        "EV Charging at " + finalStation
+                    );
+                    Platform.runLater(() -> {
+                        if (init == null) {
+                            new Alert(Alert.AlertType.ERROR,
+                                "Could not reach Chapa payment gateway.\n" +
+                                "Check your API key and internet connection.\n" +
+                                "Your session has been saved — pay later."
+                            ).show();
+                            return;
+                        }
+                        ChapaCheckoutWindow.open(
+                            init.checkoutUrl, init.txRef, finalCost,
+                            new ChapaCheckoutWindow.PaymentCallback() {
+                                @Override public void onSuccess() {
+                                    lblStatus.setText("✅ Session complete — Paid via Chapa");
+                                    new Alert(Alert.AlertType.INFORMATION,
+                                        String.format("Payment of %.2f ETB confirmed by Chapa!", finalCost)
+                                    ).show();
+                                }
+                                @Override public void onFailure() {
+                                    lblStatus.setText("⚠ Session saved — Payment not completed");
+                                    new Alert(Alert.AlertType.WARNING,
+                                        "Payment was cancelled or not confirmed.\n" +
+                                        "Your session is saved. Please pay when ready."
+                                    ).show();
+                                }
+                            }
+                        );
+                    });
+                }).start();
             }
+        });
+
+        // Add Credits → Chapa top-up
+        btnTopUp.setOnAction(e -> {
+            ChoiceDialog<String> dlg = new ChoiceDialog<>("200", "50", "100", "200", "500", "1000");
+            dlg.setTitle("Add Credits");
+            dlg.setHeaderText("Top up your EV wallet via Chapa");
+            dlg.setContentText("Select amount (ETB):");
+            dlg.showAndWait().ifPresent(amountStr -> {
+                double amount = Double.parseDouble(amountStr);
+                String email  = username.toLowerCase().replaceAll("[^a-z0-9]", "") + "@ethiopia-ev.app";
+
+                btnTopUp.setText("Connecting to Chapa…");
+                btnTopUp.setDisable(true);
+
+                new Thread(() -> {
+                    ChapaPayment.PaymentInit init = ChapaPayment.initialize(
+                        email, username, "Driver",
+                        amount,
+                        "EV Wallet Top-Up"
+                    );
+                    Platform.runLater(() -> {
+                        btnTopUp.setText("Add Credits via Chapa");
+                        btnTopUp.setDisable(false);
+
+                        if (init == null) {
+                            new Alert(Alert.AlertType.ERROR,
+                                "Could not connect to Chapa.\n" +
+                                "Check your API key and internet connection."
+                            ).show();
+                            return;
+                        }
+                        ChapaCheckoutWindow.open(
+                            init.checkoutUrl, init.txRef, amount,
+                            new ChapaCheckoutWindow.PaymentCallback() {
+                                @Override public void onSuccess() {
+                                    lblBalance.setText("+" + amountStr + " ETB added via Chapa ✓");
+                                    new Alert(Alert.AlertType.INFORMATION,
+                                        amountStr + " ETB successfully added to your wallet!"
+                                    ).show();
+                                }
+                                @Override public void onFailure() {
+                                    new Alert(Alert.AlertType.WARNING,
+                                        "Top-up cancelled or payment not confirmed."
+                                    ).show();
+                                }
+                            }
+                        );
+                    });
+                }).start();
+            });
         });
 
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
-        Scene scene = new Scene(scroll, 1100, 950);
+        scroll.setStyle("-fx-focus-color: transparent;");
+
+        Scene scene = new Scene(scroll, 1100, 700);
         addCss(scene);
         stage.setScene(scene);
         stage.setTitle("Driver Dashboard - Ethiopia EV");
+        stage.setMinWidth(900);
+        stage.setMinHeight(600);
+        stage.setMaximized(true);
         stage.show();
     }
 

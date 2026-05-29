@@ -3,6 +3,8 @@ import javafx.geometry.Insets; // Imports Insets for padding and margins
 import javafx.geometry.Pos; // Imports Pos for alignment positioning
 import javafx.scene.Scene; // Imports Scene class for the JavaFX UI graph
 import javafx.scene.control.*; // Imports all UI controls like Button, TextField, Label
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*; // Imports layout panes like VBox, HBox, StackPane
 import javafx.stage.Stage; // Imports Stage class for the main application window
 
@@ -16,13 +18,21 @@ public class Main extends Application { // Main class inheriting from JavaFX App
         layout.setAlignment(Pos.CENTER); // Aligns the contents of the layout to the center
         layout.getStyleClass().add("root"); // Adds the 'root' CSS class for styling the layout
 
-        // --- DASHBOARD IMAGE PLACEHOLDER --- // Comment indicating image placeholder section
-        StackPane imagePlaceholder = new StackPane(); // Creates a StackPane for layering UI elements
-        imagePlaceholder.setPrefSize(320, 180); // Sets preferred dimensions of the placeholder
-        imagePlaceholder.getStyleClass().add("image-placeholder"); // Adds CSS class for styling the placeholder
-        Label placeholderText = new Label("Add Your Branding Image Here"); // Creates a Label with placeholder text
-        placeholderText.getStyleClass().add("placeholder-text"); // Adds CSS class to style the placeholder text
-        imagePlaceholder.getChildren().add(placeholderText); // Adds the text label to the placeholder stack
+        // --- DASHBOARD BRANDING IMAGE ---
+        StackPane imagePlaceholder = new StackPane();
+        imagePlaceholder.setPrefSize(320, 180);
+        try {
+            ImageView logoView = new ImageView(new Image(getClass().getResource("/resources/logo.png").toExternalForm()));
+            logoView.setFitWidth(320);
+            logoView.setFitHeight(180);
+            logoView.setPreserveRatio(true);
+            imagePlaceholder.getChildren().add(logoView);
+        } catch (Exception e) {
+            imagePlaceholder.getStyleClass().add("image-placeholder");
+            Label placeholderText = new Label("Add Your Branding Image Here");
+            placeholderText.getStyleClass().add("placeholder-text");
+            imagePlaceholder.getChildren().add(placeholderText);
+        }
 
         VBox header = new VBox(5); // Creates a VBox for the header with 5px spacing
         header.setAlignment(Pos.CENTER); // Aligns the header contents to the center
@@ -47,27 +57,32 @@ public class Main extends Application { // Main class inheriting from JavaFX App
         Button btnLogin = new Button("Login to Dashboard"); // Creates a Button for the login action
         btnLogin.setMinWidth(280); // Sets a minimum width for the login button
 
-        btnLogin.setOnAction(event -> { // Sets an event handler for the login button click
-            String username = txtUser.getText(); // Retrieves the entered username text
-            String password = txtPass.getText(); // Retrieves the entered password text
-            String role = db.authenticate(username, password); // Calls authenticate method on DatabaseHelper
-
-            if (role != null) { // Checks if a role was returned (successful authentication)
-                primaryStage.close(); // Closes the main login window upon success
-                String userRole = role.trim().toUpperCase(); // Normalizes the returned role string
-
-                if (userRole.equals("ADMIN")) { // Checks if the authenticated user is an ADMIN
-                    new AdminInterface().show(); // Shows the AdminInterface window
-                } else if (userRole.equals("OWNER")) { // Checks if the authenticated user is an OWNER
-                    new OwnerInterface().show(username); // Shows the OwnerInterface window
-                } else if (userRole.equals("DRIVER")) { // Checks if the authenticated user is a DRIVER
-                    new DriverInterface().show(username); // Shows the DriverInterface window
-                }
-            } else { // Executed if authentication failed (role is null)
-                Alert alert = new Alert(Alert.AlertType.ERROR, "Login Failed. Check Username/Password."); // Creates an error Alert
-                alert.show(); // Displays the error Alert to the user
+        btnLogin.setOnAction(event -> {
+            String username = txtUser.getText();
+            String password = txtPass.getText();
+            if (username.isEmpty() || password.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Please enter username and password.").show();
+                return;
             }
-        }); // Closes the login button action handler
+            try {
+                String role = db.authenticate(username, password);
+                if (role != null) {
+                    primaryStage.close();
+                    String userRole = role.trim().toUpperCase();
+                    if (userRole.equals("ADMIN"))       new AdminInterface().show();
+                    else if (userRole.equals("OWNER"))  new OwnerInterface().show(username);
+                    else if (userRole.equals("DRIVER")) new DriverInterface().show(username);
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Login Failed. Check Username/Password.").show();
+                }
+            } catch (Exception ex) {
+                new Alert(Alert.AlertType.ERROR,
+                    "Cannot connect to database.\n" +
+                    "Please start OracleServiceXE and OracleXETNSListener\n" +
+                    "from Windows Services (run as Administrator)."
+                ).show();
+            }
+        });
 
         loginCard.getChildren().addAll(new Label("User Login"), txtUser, txtPass, btnLogin); // Adds title, fields, and button to login card
 
@@ -75,24 +90,32 @@ public class Main extends Application { // Main class inheriting from JavaFX App
         HBox footerButtons = new HBox(15); // Creates a horizontal box for footer buttons with 15px spacing
         footerButtons.setAlignment(Pos.CENTER); // Aligns the footer buttons to the center
 
-        Button btnRegister = new Button("Create Account"); // Creates a registration button
-        btnRegister.getStyleClass().add("outline-button"); // Adds outline CSS class to register button
-        btnRegister.setOnAction(e -> showRegistrationDialog()); // Sets event handler to show registration dialog
+        Button btnRegister = new Button("Create Account");
+        btnRegister.getStyleClass().add("outline-button");
+        btnRegister.setOnAction(e -> showRegistrationDialog());
 
-        Button btnInfo = new Button("Knowledge Hub"); // Creates a Knowledge Hub button
-        btnInfo.getStyleClass().add("outline-button"); // Adds outline CSS class to info button
-        btnInfo.setOnAction(e -> new KnowledgeCenter().show()); // Sets event handler to show Knowledge Center
+        Button btnInfo = new Button("Knowledge Hub");
+        btnInfo.getStyleClass().add("outline-button");
+        btnInfo.setOnAction(e -> new KnowledgeCenter().show());
 
-        footerButtons.getChildren().addAll(btnRegister, btnInfo); // Adds register and info buttons to footer HBox
+        Button btnGame = new Button("🎮 Parking Game");
+        btnGame.getStyleClass().add("outline-button");
+        btnGame.setOnAction(e -> new EVParkingGame().show());
+
+        footerButtons.getChildren().addAll(btnRegister, btnInfo, btnGame);
 
         layout.getChildren().addAll(imagePlaceholder, header, loginCard, footerButtons); // Adds all main components to root layout
 
-        Scene scene = new Scene(layout, 450, 750); // Creates a Scene with the layout, sizing it to 450x750
-        addCss(scene); // Calls helper method to load and apply CSS
+        Scene scene = new Scene(layout, 450, 720);
+        addCss(scene);
 
-        primaryStage.setScene(scene); // Sets the newly created Scene on the primary Stage
-        primaryStage.setTitle("Ethiopia EV - Login"); // Sets the window title
-        primaryStage.show(); // Makes the primary Stage visible to the user
+        primaryStage.setScene(scene);
+        primaryStage.setTitle("Ethiopia EV - Login");
+        primaryStage.setMinWidth(400);
+        primaryStage.setMinHeight(500);
+        primaryStage.setResizable(false);
+        primaryStage.show();
+        primaryStage.centerOnScreen();
     } // Ends the start method
 
     private void showRegistrationDialog() { // Helper method to display the registration dialog
@@ -120,26 +143,42 @@ public class Main extends Application { // Main class inheriting from JavaFX App
         btnSubmit.setMaxWidth(Double.MAX_VALUE); // Allows submit button to expand to maximum width
         btnSubmit.getStyleClass().add("success-button"); // Adds 'success-button' CSS class for styling
 
-        btnSubmit.setOnAction(e -> { // Sets event handler for submit button click
-            int id = (int) (Math.random() * 9000) + 1000; // Generates a random 4-digit ID for the new user
-            boolean success = db.registerUser(id, regName.getText(), "Standard", "Type2", regPass.getText(), // Calls registerUser on DB helper
-                    roleBox.getValue()); // Passes the selected role from the ComboBox
-            if (success) { // Checks if the registration was successful
-                new Alert(Alert.AlertType.INFORMATION, "Account Created!").show(); // Displays a success Alert
-                regStage.close(); // Closes the registration Stage (window)
-            } else { // Executed if the registration failed
-                new Alert(Alert.AlertType.ERROR, "Registration Failed.").show(); // Displays an error Alert
+        btnSubmit.setOnAction(e -> {
+            if (regName.getText().isEmpty() || regPass.getText().isEmpty() || roleBox.getValue() == null) {
+                new Alert(Alert.AlertType.WARNING, "Please fill all fields and select a role.").show();
+                return;
             }
-        }); // Closes the submit button action handler
+            try {
+                int id = (int) (Math.random() * 9000) + 1000;
+                boolean success = db.registerUser(id, regName.getText(), "Standard", "Type2",
+                        regPass.getText(), roleBox.getValue());
+                if (success) {
+                    new Alert(Alert.AlertType.INFORMATION, "Account Created! You can now login.").show();
+                    regStage.close();
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Registration Failed. Username may already exist.").show();
+                }
+            } catch (Exception ex) {
+                new Alert(Alert.AlertType.ERROR,
+                    "Cannot connect to database.\n" +
+                    "Please start OracleServiceXE and OracleXETNSListener\n" +
+                    "from Windows Services (run as Administrator)."
+                ).show();
+            }
+        });
 
         regCard.getChildren().addAll(regName, regPass, roleBox, btnSubmit); // Adds form fields and submit button to card
         regLayout.getChildren().addAll(regTitle, regCard); // Adds title and card to the registration layout
 
-        Scene scene = new Scene(regLayout, 350, 450); // Creates a Scene for the registration window with size 350x450
-        addCss(scene); // Calls helper method to load and apply CSS
-        regStage.setScene(scene); // Sets the Scene on the registration Stage
-        regStage.setTitle("New Account Registration"); // Sets the window title for registration
-        regStage.show(); // Makes the registration Stage visible to the user
+        Scene scene = new Scene(regLayout, 380, 440);
+        addCss(scene);
+        regStage.setScene(scene);
+        regStage.setTitle("New Account Registration");
+        regStage.setMinWidth(340);
+        regStage.setMinHeight(380);
+        regStage.setResizable(false);
+        regStage.show();
+        regStage.centerOnScreen();
     } // Ends the showRegistrationDialog method
 
     private void addCss(Scene scene) { // Helper method to load CSS stylesheets

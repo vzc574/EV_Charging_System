@@ -2,6 +2,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import java.util.ArrayList;
@@ -227,10 +229,13 @@ public class KnowledgeCenter {
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
 
-        Scene scene = new Scene(scroll, 900, 900);
+        Scene scene = new Scene(scroll, 1000, 700);
         addCss(scene);
         stage.setScene(scene);
         stage.setTitle("EV Masterclass - Ethiopia EV Network");
+        stage.setMinWidth(800);
+        stage.setMinHeight(500);
+        stage.setMaximized(true);
         stage.show();
     }
 
@@ -249,10 +254,25 @@ public class KnowledgeCenter {
         
         StackPane placeholder = new StackPane();
         placeholder.setPrefHeight(200);
-        placeholder.getStyleClass().add("image-placeholder");
-        Label lbl = new Label("[ Diagram/Image for: " + title + " ]");
-        lbl.getStyleClass().add("placeholder-text");
-        placeholder.getChildren().add(lbl);
+        boolean loaded = false;
+        try {
+            String numStr = title.substring(0, 2).replaceAll("[^0-9]", "");
+            if (!numStr.isEmpty()) {
+                String imgPath = "/resources/topic_" + String.format("%02d", Integer.parseInt(numStr)) + ".png";
+                ImageView iv = new ImageView(new Image(getClass().getResource(imgPath).toExternalForm()));
+                iv.setFitWidth(760);
+                iv.setFitHeight(200);
+                iv.setPreserveRatio(false);
+                placeholder.getChildren().add(iv);
+                loaded = true;
+            }
+        } catch (Exception ignored) {}
+        if (!loaded) {
+            placeholder.getStyleClass().add("image-placeholder");
+            Label lbl = new Label("[ Diagram/Image for: " + title + " ]");
+            lbl.getStyleClass().add("placeholder-text");
+            placeholder.getChildren().add(lbl);
+        }
         
         inner.getChildren().add(placeholder);
         tp.setContent(inner);
